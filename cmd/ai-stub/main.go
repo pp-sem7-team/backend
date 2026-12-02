@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,15 +44,15 @@ type analysisRequest struct {
 }
 
 type analysisResult struct {
-	AnalysisID        uuid.UUID         `json:"analysis_id"`
-	Status            string            `json:"status"`
-	StructuredChanges json.RawMessage   `json:"structured_changes,omitempty"`
-	Error             *generation.Error `json:"error,omitempty"`
+	AnalysisID        uuid.UUID          `json:"analysis_id"`
+	Status            string             `json:"status"`
+	StructuredChanges []structuredChange `json:"structured_changes,omitempty"`
+	Error             *generation.Error  `json:"error,omitempty"`
 }
 
 type commitRequest struct {
-	CommitID          uuid.UUID       `json:"commit_id"`
-	StructuredChanges json.RawMessage `json:"structured_changes"`
+	CommitID          uuid.UUID          `json:"commit_id"`
+	StructuredChanges []structuredChange `json:"structured_changes"`
 }
 
 type commitResult struct {
@@ -79,9 +78,12 @@ type pullRequestResult struct {
 	Error         *generation.Error `json:"error,omitempty"`
 }
 
-type structuredChanges struct {
-	Summary string   `json:"summary"`
-	Files   []string `json:"files"`
+type structuredChange struct {
+	Action     string `json:"action"`
+	Text       string `json:"text"`
+	EntityType string `json:"entity_type"`
+	EntityName string `json:"entity_name"`
+	File       string `json:"file"`
 }
 
 type stubOptions struct {
@@ -386,14 +388,13 @@ func makeAnalysisResult(body []byte, status string) ([]byte, error) {
 		Status:     status,
 	}
 	if status == "done" {
-		structured, err := json.Marshal(structuredChanges{
-			Summary: "stub analysis result",
-			Files:   []string{"main.go"},
-		})
-		if err != nil {
-			return nil, err
-		}
-		result.StructuredChanges = structured
+		result.StructuredChanges = []structuredChange{{
+			Action:     "changed",
+			Text:       "Обновлён код точки входа",
+			EntityType: "file",
+			EntityName: "main.go",
+			File:       "main.go",
+		}}
 	} else {
 		result.Error = &generation.Error{
 			Code:    "internal_error",
@@ -408,8 +409,7 @@ func makeCommitResult(body []byte, status string) ([]byte, error) {
 	if err := json.Unmarshal(body, &request); err != nil {
 		return nil, fmt.Errorf("%w: invalid payload: %v", errPermanent, err)
 	}
-	if request.CommitID == uuid.Nil || len(request.StructuredChanges) == 0 ||
-		bytes.Equal(bytes.TrimSpace(request.StructuredChanges), []byte("null")) {
+	if request.CommitID == uuid.Nil || len(request.StructuredChanges) == 0 {
 		return nil, fmt.Errorf("%w: commit_id and structured_changes are required", errPermanent)
 	}
 
@@ -447,7 +447,7 @@ func makePullRequestResult(body []byte, status string) ([]byte, error) {
 	}
 	if status == "done" {
 		result.Title = "Update project files"
-		result.Description = "Подготовлено описание изменений ветки."
+		result.Description = "Обновлён код проекта.\n\napp:\n- Обновлён код точки входа"
 	} else {
 		result.Error = &generation.Error{
 			Code:    "internal_error",
