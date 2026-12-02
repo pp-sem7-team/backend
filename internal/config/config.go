@@ -4,6 +4,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -48,6 +49,7 @@ type RabbitMQConfig struct {
 	User     string
 	Password string
 	Vhost    string
+	Prefetch int
 }
 
 type LoggingConfig struct {
@@ -87,6 +89,7 @@ func Load() Config {
 			User:     getEnv("RABBITMQ_USER", ""),
 			Password: getEnv("RABBITMQ_PASSWORD", ""),
 			Vhost:    getEnv("RABBITMQ_VHOST", "/"),
+			Prefetch: getRabbitMQPrefetch(),
 		},
 
 		Logging: LoggingConfig{
@@ -117,6 +120,22 @@ func getEnvDuration(key string, def time.Duration) time.Duration {
 	}
 
 	return duration
+}
+
+func getRabbitMQPrefetch() int {
+	const defaultPrefetch = 10
+	value := os.Getenv("RABBITMQ_PREFETCH")
+	if value == "" {
+		return defaultPrefetch
+	}
+
+	prefetch, err := strconv.ParseUint(value, 10, 16)
+	if err != nil || prefetch == 0 {
+		log.Printf("invalid RABBITMQ_PREFETCH, using default %d", defaultPrefetch)
+		return defaultPrefetch
+	}
+
+	return int(prefetch)
 }
 
 func getEnvLogLevel(key string, def slog.Level) slog.Level {

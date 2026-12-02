@@ -28,10 +28,6 @@ import (
 	"github.com/pp-sem7-team/backend/internal/workspace"
 )
 
-const analysisResultPrefetch = 10
-const commitResultPrefetch = 10
-const pullRequestResultPrefetch = 10
-
 func Run() error {
 	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
 		return err
@@ -113,7 +109,7 @@ func Run() error {
 		err := brokerClient.Consume(
 			appCtx,
 			broker.AnalysisResultsQueue,
-			analysisResultPrefetch,
+			cfg.RabbitMQ.Prefetch,
 			analysisConsumer.Handle,
 		)
 		if err != nil && !errors.Is(err, context.Canceled) {
@@ -126,7 +122,7 @@ func Run() error {
 
 		err := brokerClient.Consume(appCtx,
 			broker.CommitResultsQueue,
-			commitResultPrefetch,
+			cfg.RabbitMQ.Prefetch,
 			commitConsumer.Handle,
 		)
 		if err != nil && !errors.Is(err, context.Canceled) {
@@ -140,7 +136,7 @@ func Run() error {
 		err := brokerClient.Consume(
 			appCtx,
 			broker.PullRequestResultsQueue,
-			pullRequestResultPrefetch,
+			cfg.RabbitMQ.Prefetch,
 			pullRequestConsumer.Handle,
 		)
 		if err != nil && !errors.Is(err, context.Canceled) {
