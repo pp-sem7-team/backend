@@ -15,11 +15,12 @@ import (
 const maxCreateChangeBodyBytes = 1 << 20
 
 type Handler struct {
-	service *Service
+	service         *Service
+	rawDiffMaxBytes int
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, rawDiffMaxBytes int) *Handler {
+	return &Handler{service: service, rawDiffMaxBytes: rawDiffMaxBytes}
 }
 
 // Create godoc
@@ -54,6 +55,10 @@ func (h *Handler) Create(c *gin.Context) {
 
 	var req CreateChangeRequest
 	if !httpx.BindJSONWithLimit(c, &req, maxCreateChangeBodyBytes) {
+		return
+	}
+	if len(req.RawDiff) > h.rawDiffMaxBytes {
+		httpx.WriteError(c, http.StatusRequestEntityTooLarge, httpx.ErrorCodePayloadTooLarge, "Raw diff exceeds the size limit")
 		return
 	}
 

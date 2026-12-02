@@ -159,6 +159,7 @@ func Run() error {
 		changeService,
 		commitService,
 		pullRequestService,
+		cfg.Generation.RawDiffMaxBytes,
 		log,
 	)
 

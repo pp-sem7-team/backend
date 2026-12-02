@@ -3,6 +3,7 @@ package config
 import (
 	"log"
 	"log/slog"
+	"math"
 	"os"
 	"strconv"
 	"time"
@@ -36,7 +37,8 @@ type AuthConfig struct {
 }
 
 type GenerationConfig struct {
-	Timeout time.Duration
+	Timeout         time.Duration
+	RawDiffMaxBytes int
 }
 
 type OutboxConfig struct {
@@ -76,7 +78,8 @@ func Load() Config {
 		},
 
 		Generation: GenerationConfig{
-			Timeout: getEnvDuration("GENERATION_TIMEOUT", 5*time.Minute),
+			Timeout:         getEnvDuration("GENERATION_TIMEOUT", 5*time.Minute),
+			RawDiffMaxBytes: getEnvPositiveInt("RAW_DIFF_MAX_BYTES", 12000, math.MaxInt),
 		},
 
 		Outbox: OutboxConfig{
@@ -89,7 +92,7 @@ func Load() Config {
 			User:     getEnv("RABBITMQ_USER", ""),
 			Password: getEnv("RABBITMQ_PASSWORD", ""),
 			Vhost:    getEnv("RABBITMQ_VHOST", "/"),
-			Prefetch: getRabbitMQPrefetch(),
+			Prefetch: getEnvPositiveInt("RABBITMQ_PREFETCH", 10, math.MaxUint16),
 		},
 
 		Logging: LoggingConfig{
@@ -122,20 +125,19 @@ func getEnvDuration(key string, def time.Duration) time.Duration {
 	return duration
 }
 
-func getRabbitMQPrefetch() int {
-	const defaultPrefetch = 10
-	value := os.Getenv("RABBITMQ_PREFETCH")
+func getEnvPositiveInt(key string, def, max int) int {
+	value := os.Getenv(key)
 	if value == "" {
-		return defaultPrefetch
+		return def
 	}
 
-	prefetch, err := strconv.ParseUint(value, 10, 16)
-	if err != nil || prefetch == 0 {
-		log.Printf("invalid RABBITMQ_PREFETCH, using default %d", defaultPrefetch)
-		return defaultPrefetch
+	number, err := strconv.Atoi(value)
+	if err != nil || number < 1 || number > max {
+		log.Printf("invalid %s, using default %d", key, def)
+		return def
 	}
 
-	return int(prefetch)
+	return number
 }
 
 func getEnvLogLevel(key string, def slog.Level) slog.Level {

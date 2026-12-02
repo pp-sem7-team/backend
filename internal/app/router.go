@@ -32,6 +32,7 @@ func NewRouter(
 	changeService *change.Service,
 	commitService *commit.Service,
 	pullRequestService *pullrequest.Service,
+	rawDiffMaxBytes int,
 	log *slog.Logger,
 ) http.Handler {
 	router := gin.New()
@@ -44,7 +45,7 @@ func NewRouter(
 	userHandler := user.NewHandler(userService)
 	workspaceHandler := workspace.NewHandler(workspaceService)
 	branchHandler := branch.NewHandler(branchService)
-	changeHandler := change.NewHandler(changeService)
+	changeHandler := change.NewHandler(changeService, rawDiffMaxBytes)
 	commitHandler := commit.NewHandler(commitService)
 	pullRequestHandler := pullrequest.NewHandler(pullRequestService)
 
