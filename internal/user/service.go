@@ -80,6 +80,9 @@ func (s *Service) ChangePassword(
 	}
 
 	newPasswordHash, err := security.HashPassword(newPassword)
+	if errors.Is(err, security.ErrPasswordTooLong) {
+		return err
+	}
 	if err != nil {
 		s.log.Error("failed to hash new password", "user_id", userID, "error", err)
 		return err

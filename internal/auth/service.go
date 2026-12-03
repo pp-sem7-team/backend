@@ -54,6 +54,9 @@ func (s *Service) Register(
 	password string,
 ) (TokenPair, error) {
 	passwordHash, err := security.HashPassword(password)
+	if errors.Is(err, security.ErrPasswordTooLong) {
+		return TokenPair{}, err
+	}
 	if err != nil {
 		s.log.Error("failed to hash password", "error", err)
 		return TokenPair{}, err

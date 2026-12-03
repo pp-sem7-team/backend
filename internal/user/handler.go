@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/pp-sem7-team/backend/internal/httpx"
 	"github.com/pp-sem7-team/backend/internal/middleware"
+	"github.com/pp-sem7-team/backend/internal/security"
 )
 
 type Handler struct {
@@ -124,6 +125,10 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 				httpx.ErrorCodeInvalidRequest,
 				"Current password is incorrect",
 			)
+			return
+		}
+		if errors.Is(err, security.ErrPasswordTooLong) {
+			httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "New password must be at most 72 bytes")
 			return
 		}
 

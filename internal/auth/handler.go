@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pp-sem7-team/backend/internal/httpx"
+	"github.com/pp-sem7-team/backend/internal/security"
 )
 
 type Handler struct {
@@ -41,6 +42,10 @@ func (h *Handler) Register(c *gin.Context) {
 		req.Password,
 	)
 	if err != nil {
+		if errors.Is(err, security.ErrPasswordTooLong) {
+			httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Password must be at most 72 bytes")
+			return
+		}
 		if errors.Is(err, ErrEmailAlreadyExists) {
 			httpx.WriteError(
 				c,
