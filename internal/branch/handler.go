@@ -35,6 +35,7 @@ func NewHandler(service *Service) *Handler {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces/{workspace_id}/branches [post]
 func (h *Handler) Create(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -65,7 +66,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to create branch")
+		httpx.WriteServerError(c, err, "Failed to create branch")
 		return
 	}
 
@@ -87,6 +88,7 @@ func (h *Handler) Create(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces/{workspace_id}/branches [get]
 func (h *Handler) List(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -130,7 +132,7 @@ func (h *Handler) List(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to list branches")
+		httpx.WriteServerError(c, err, "Failed to list branches")
 		return
 	}
 
@@ -149,6 +151,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -170,7 +173,7 @@ func (h *Handler) Get(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to get branch")
+		httpx.WriteServerError(c, err, "Failed to get branch")
 		return
 	}
 
@@ -193,6 +196,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id} [patch]
 func (h *Handler) Update(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -227,7 +231,7 @@ func (h *Handler) Update(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to update branch")
+		httpx.WriteServerError(c, err, "Failed to update branch")
 		return
 	}
 
@@ -245,6 +249,7 @@ func (h *Handler) Update(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -266,7 +271,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to delete branch")
+		httpx.WriteServerError(c, err, "Failed to delete branch")
 		return
 	}
 

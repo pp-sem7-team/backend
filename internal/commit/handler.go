@@ -32,6 +32,7 @@ func NewHandler(service *Service) *Handler {
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /changes/{change_id}/commit [post]
 func (h *Handler) RegenerateCommit(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -56,7 +57,7 @@ func (h *Handler) RegenerateCommit(c *gin.Context) {
 		case errors.Is(err, ErrCommitPending):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Commit generation is pending")
 		default:
-			httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to regenerate commit")
+			httpx.WriteServerError(c, err, "Failed to regenerate commit")
 		}
 		return
 	}
@@ -79,6 +80,7 @@ func (h *Handler) RegenerateCommit(c *gin.Context) {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /changes/{change_id}/commit [patch]
 func (h *Handler) EditCommit(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -110,7 +112,7 @@ func (h *Handler) EditCommit(c *gin.Context) {
 		case errors.Is(err, ErrCommitNotDone):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Commit generation is not done")
 		default:
-			httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to edit commit")
+			httpx.WriteServerError(c, err, "Failed to edit commit")
 		}
 		return
 	}

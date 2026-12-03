@@ -29,6 +29,7 @@ func NewHandler(service *Service) *Handler {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /auth/register [post]
 func (h *Handler) Register(c *gin.Context) {
 	var req CredentialsRequest
@@ -47,21 +48,11 @@ func (h *Handler) Register(c *gin.Context) {
 			return
 		}
 		if errors.Is(err, ErrEmailAlreadyExists) {
-			httpx.WriteError(
-				c,
-				http.StatusConflict,
-				httpx.ErrorCodeConflict,
-				"Email already exists",
-			)
+			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Email already exists")
 			return
 		}
 
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to register user",
-		)
+		httpx.WriteServerError(c, err, "Failed to register user")
 		return
 	}
 
@@ -80,6 +71,7 @@ func (h *Handler) Register(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /auth/login [post]
 func (h *Handler) Login(c *gin.Context) {
 	var req CredentialsRequest
@@ -94,21 +86,11 @@ func (h *Handler) Login(c *gin.Context) {
 	)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			httpx.WriteError(
-				c,
-				http.StatusUnauthorized,
-				httpx.ErrorCodeUnauthorized,
-				"Invalid email or password",
-			)
+			httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Invalid email or password")
 			return
 		}
 
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to authenticate user",
-		)
+		httpx.WriteServerError(c, err, "Failed to authenticate user")
 		return
 	}
 
@@ -127,6 +109,7 @@ func (h *Handler) Login(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /auth/refresh [post]
 func (h *Handler) Refresh(c *gin.Context) {
 	var req RefreshTokenRequest
@@ -140,21 +123,11 @@ func (h *Handler) Refresh(c *gin.Context) {
 	)
 	if err != nil {
 		if errors.Is(err, ErrInvalidRefreshToken) {
-			httpx.WriteError(
-				c,
-				http.StatusUnauthorized,
-				httpx.ErrorCodeUnauthorized,
-				"Invalid or expired refresh token",
-			)
+			httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Invalid or expired refresh token")
 			return
 		}
 
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to refresh tokens",
-		)
+		httpx.WriteServerError(c, err, "Failed to refresh tokens")
 		return
 	}
 
@@ -171,6 +144,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 // @Failure 400 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /auth/logout [post]
 func (h *Handler) Logout(c *gin.Context) {
 	var req RefreshTokenRequest
@@ -179,12 +153,7 @@ func (h *Handler) Logout(c *gin.Context) {
 	}
 
 	if err := h.service.Logout(c.Request.Context(), req.RefreshToken); err != nil {
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to logout",
-		)
+		httpx.WriteServerError(c, err, "Failed to logout")
 		return
 	}
 

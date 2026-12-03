@@ -403,6 +403,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Login user
       tags:
       - auth
@@ -431,6 +435,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       summary: Logout user
@@ -471,6 +479,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Refresh token pair
       tags:
       - auth
@@ -509,6 +521,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Register user
       tags:
       - auth
@@ -538,6 +554,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -574,6 +594,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -628,6 +652,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update branch
@@ -676,6 +704,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -731,6 +763,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Create change
@@ -765,6 +801,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -818,6 +858,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Edit a generated pull request
@@ -857,6 +901,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Generate a pull request title and description
@@ -892,6 +940,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -946,6 +998,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Edit a commit message
@@ -983,6 +1039,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -1034,6 +1094,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get current user
@@ -1076,6 +1140,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Change current user's password
@@ -1115,6 +1183,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -1160,6 +1232,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Create workspace
@@ -1191,6 +1267,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -1227,6 +1307,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -1279,6 +1363,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
@@ -1338,6 +1426,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
       summary: List branches
@@ -1388,6 +1480,10 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
           schema:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:

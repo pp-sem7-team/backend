@@ -39,6 +39,7 @@ func NewHandler(service *Service, rawDiffMaxBytes int) *Handler {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id}/changes [post]
 func (h *Handler) Create(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -77,7 +78,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to create change")
+		httpx.WriteServerError(c, err, "Failed to create change")
 		return
 	}
 
@@ -98,6 +99,7 @@ func (h *Handler) Create(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id}/changes [get]
 func (h *Handler) List(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -131,7 +133,7 @@ func (h *Handler) List(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to list changes")
+		httpx.WriteServerError(c, err, "Failed to list changes")
 		return
 	}
 
@@ -150,6 +152,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /changes/{change_id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -171,7 +174,7 @@ func (h *Handler) Get(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to get change")
+		httpx.WriteServerError(c, err, "Failed to get change")
 		return
 	}
 

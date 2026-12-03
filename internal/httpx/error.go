@@ -1,6 +1,11 @@
 package httpx
 
-import "github.com/gin-gonic/gin"
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/pp-sem7-team/backend/internal/postgres"
+)
 
 type ErrorCode string
 
@@ -21,6 +26,15 @@ type ErrorResponse struct {
 type Error struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
+}
+
+func WriteServerError(c *gin.Context, err error, message string) {
+	if postgres.IsUnavailable(err) {
+		WriteError(c, http.StatusServiceUnavailable, ErrorCodeUnavailable, "database is unavailable")
+		return
+	}
+
+	WriteError(c, http.StatusInternalServerError, ErrorCodeInternalError, message)
 }
 
 func WriteError(
