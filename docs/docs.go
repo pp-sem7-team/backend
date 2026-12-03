@@ -1899,7 +1899,11 @@ const docTemplate = `{
                     "example": "pending"
                 },
                 "structured_changes": {
-                    "type": "object"
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "x-nullable": true
                 },
                 "updated_at": {
                     "type": "string",
