@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/pp-sem7-team/backend/internal/httpx"
 	"github.com/pp-sem7-team/backend/internal/middleware"
+	"github.com/pp-sem7-team/backend/internal/security"
 )
 
 type Handler struct {
@@ -27,37 +28,23 @@ func NewHandler(service *Service) *Handler {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /users/me [get]
 func (h *Handler) GetMe(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
 	if !ok {
-		httpx.WriteError(
-			c,
-			http.StatusUnauthorized,
-			httpx.ErrorCodeUnauthorized,
-			"Unauthorized",
-		)
+		httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Unauthorized")
 		return
 	}
 
 	user, err := h.service.GetMe(c.Request.Context(), userID)
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
-			httpx.WriteError(
-				c,
-				http.StatusNotFound,
-				httpx.ErrorCodeNotFound,
-				"User not found",
-			)
+			httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "User not found")
 			return
 		}
 
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to get user profile",
-		)
+		httpx.WriteServerError(c, err, "Failed to get user profile")
 		return
 	}
 
@@ -83,16 +70,12 @@ func (h *Handler) GetMe(c *gin.Context) {
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /users/me/password [patch]
 func (h *Handler) ChangePassword(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
 	if !ok {
-		httpx.WriteError(
-			c,
-			http.StatusUnauthorized,
-			httpx.ErrorCodeUnauthorized,
-			"Unauthorized",
-		)
+		httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -109,30 +92,19 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	)
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
-			httpx.WriteError(
-				c,
-				http.StatusNotFound,
-				httpx.ErrorCodeNotFound,
-				"User not found",
-			)
+			httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "User not found")
 			return
 		}
 		if errors.Is(err, ErrInvalidPassword) {
-			httpx.WriteError(
-				c,
-				http.StatusBadRequest,
-				httpx.ErrorCodeInvalidRequest,
-				"Current password is incorrect",
-			)
+			httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Current password is incorrect")
+			return
+		}
+		if errors.Is(err, security.ErrPasswordTooLong) {
+			httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "New password must be at most 72 bytes")
 			return
 		}
 
-		httpx.WriteError(
-			c,
-			http.StatusInternalServerError,
-			httpx.ErrorCodeInternalError,
-			"Failed to change password",
-		)
+		httpx.WriteServerError(c, err, "Failed to change password")
 		return
 	}
 

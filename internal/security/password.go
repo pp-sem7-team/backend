@@ -7,12 +7,16 @@ import (
 )
 
 var ErrInvalidPassword = errors.New("invalid password")
+var ErrPasswordTooLong = errors.New("password exceeds 72 bytes")
 
 func HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword(
 		[]byte(password),
 		bcrypt.DefaultCost,
 	)
+	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+		return "", ErrPasswordTooLong
+	}
 	if err != nil {
 		return "", err
 	}

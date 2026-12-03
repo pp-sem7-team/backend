@@ -19,3 +19,11 @@ type analysisResultMessage struct {
 	StructuredChanges json.RawMessage   `json:"structured_changes"`
 	Error             *generation.Error `json:"error"`
 }
+
+type structuredChange struct {
+	Action     string `json:"action"`
+	Text       string `json:"text"`
+	EntityType string `json:"entity_type"`
+	EntityName string `json:"entity_name"`
+	File       string `json:"file"`
+}

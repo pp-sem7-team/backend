@@ -23,7 +23,7 @@ type ChangeResponse struct {
 
 type AnalysisResultResponse struct {
 	ID                string            `json:"id" example:"550e8400-e29b-41d4-a716-446655440002"`
-	StructuredChanges json.RawMessage   `json:"structured_changes" swaggertype:"object"`
+	StructuredChanges json.RawMessage   `json:"structured_changes" swaggertype:"array,object" extensions:"x-nullable"`
 	Status            generation.Status `json:"status" example:"pending"`
 	CreatedAt         time.Time         `json:"created_at" example:"2026-01-01T12:00:00Z"`
 	UpdatedAt         time.Time         `json:"updated_at" example:"2026-01-01T12:00:00Z"`

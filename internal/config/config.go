@@ -3,7 +3,9 @@ package config
 import (
 	"log"
 	"log/slog"
+	"math"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -35,7 +37,8 @@ type AuthConfig struct {
 }
 
 type GenerationConfig struct {
-	Timeout time.Duration
+	Timeout         time.Duration
+	RawDiffMaxBytes int
 }
 
 type OutboxConfig struct {
@@ -48,6 +51,7 @@ type RabbitMQConfig struct {
 	User     string
 	Password string
 	Vhost    string
+	Prefetch int
 }
 
 type LoggingConfig struct {
@@ -74,7 +78,8 @@ func Load() Config {
 		},
 
 		Generation: GenerationConfig{
-			Timeout: getEnvDuration("GENERATION_TIMEOUT", 5*time.Minute),
+			Timeout:         getEnvDuration("GENERATION_TIMEOUT", 5*time.Minute),
+			RawDiffMaxBytes: getEnvPositiveInt("RAW_DIFF_MAX_BYTES", 12000, math.MaxInt),
 		},
 
 		Outbox: OutboxConfig{
@@ -87,6 +92,7 @@ func Load() Config {
 			User:     getEnv("RABBITMQ_USER", ""),
 			Password: getEnv("RABBITMQ_PASSWORD", ""),
 			Vhost:    getEnv("RABBITMQ_VHOST", "/"),
+			Prefetch: getEnvPositiveInt("RABBITMQ_PREFETCH", 10, math.MaxUint16),
 		},
 
 		Logging: LoggingConfig{
@@ -117,6 +123,21 @@ func getEnvDuration(key string, def time.Duration) time.Duration {
 	}
 
 	return duration
+}
+
+func getEnvPositiveInt(key string, def, max int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return def
+	}
+
+	number, err := strconv.Atoi(value)
+	if err != nil || number < 1 || number > max {
+		log.Printf("invalid %s, using default %d", key, def)
+		return def
+	}
+
+	return number
 }
 
 func getEnvLogLevel(key string, def slog.Level) slog.Level {

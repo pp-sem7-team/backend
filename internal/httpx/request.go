@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -17,6 +18,12 @@ func BindJSON(c *gin.Context, dst any) bool {
 }
 
 func BindJSONWithLimit(c *gin.Context, dst any, maxBytes int) bool {
+	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		WriteError(c, http.StatusBadRequest, ErrorCodeInvalidRequest, "Content-Type must be application/json")
+		return false
+	}
+
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(maxBytes))
 	decoder := json.NewDecoder(c.Request.Body)
 	if err := decoder.Decode(dst); err != nil {

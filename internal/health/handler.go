@@ -37,12 +37,7 @@ func (h *HealthHandler) Health(c *gin.Context) {
 // @Router /health/db [get]
 func (h *HealthHandler) HealthDB(c *gin.Context) {
 	if err := h.db.Ping(c.Request.Context()); err != nil {
-		httpx.WriteError(
-			c,
-			http.StatusServiceUnavailable,
-			httpx.ErrorCodeUnavailable,
-			"database is unavailable",
-		)
+		httpx.WriteError(c, http.StatusServiceUnavailable, httpx.ErrorCodeUnavailable, "database is unavailable")
 		return
 	}
 

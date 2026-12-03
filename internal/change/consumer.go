@@ -1,7 +1,6 @@
 package change
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +17,8 @@ import (
 var (
 	ErrAnalysisResultInvalidCorrelationID      = errors.New("invalid analysis result correlation_id")
 	ErrAnalysisResultAnalysisIDRequired        = errors.New("analysis result analysis_id is required")
-	ErrAnalysisResultStructuredChangesRequired = errors.New("analysis result structured_changes is required for done status")
+	ErrAnalysisResultStructuredChangesRequired = errors.New("analysis result structured_changes must be a non-empty array")
+	ErrAnalysisResultInvalidChangeItem         = errors.New("invalid structured_changes item")
 	ErrAnalysisResultUnexpectedError           = errors.New("successful analysis result must omit error")
 	ErrAnalysisResultUnexpectedChanges         = errors.New("failed analysis result must omit structured_changes")
 	ErrAnalysisResultErrorRequired             = errors.New("analysis result error is required for failed status")
@@ -109,10 +109,8 @@ func parseAnalysisResult(delivery amqp.Delivery) (analysisResultMessage, uuid.UU
 		if generation.HasField(fields, "error") {
 			return message, uuid.Nil, ErrAnalysisResultUnexpectedError
 		}
-		if len(message.StructuredChanges) == 0 ||
-			!json.Valid(message.StructuredChanges) ||
-			bytes.Equal(bytes.TrimSpace(message.StructuredChanges), []byte("null")) {
-			return message, uuid.Nil, ErrAnalysisResultStructuredChangesRequired
+		if err := validateStructuredChanges(message.StructuredChanges); err != nil {
+			return message, uuid.Nil, err
 		}
 	case generation.Failed:
 		if generation.HasField(fields, "structured_changes") {
@@ -129,4 +127,26 @@ func parseAnalysisResult(delivery amqp.Delivery) (analysisResultMessage, uuid.UU
 	}
 
 	return message, messageID, nil
+}
+
+func validateStructuredChanges(raw json.RawMessage) error {
+	var items []structuredChange
+	if err := json.Unmarshal(raw, &items); err != nil || len(items) == 0 {
+		return ErrAnalysisResultStructuredChangesRequired
+	}
+
+	for _, item := range items {
+		switch item.Action {
+		case "added", "changed", "removed":
+		default:
+			return ErrAnalysisResultInvalidChangeItem
+		}
+
+		if strings.TrimSpace(item.Text) == "" || strings.TrimSpace(item.EntityType) == "" ||
+			strings.TrimSpace(item.EntityName) == "" || strings.TrimSpace(item.File) == "" {
+			return ErrAnalysisResultInvalidChangeItem
+		}
+	}
+
+	return nil
 }

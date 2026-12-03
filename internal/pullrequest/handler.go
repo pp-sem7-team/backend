@@ -32,6 +32,7 @@ func NewHandler(service *Service) *Handler {
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id}/pull-request [post]
 func (h *Handler) Generate(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -57,7 +58,7 @@ func (h *Handler) Generate(c *gin.Context) {
 		case errors.Is(err, ErrPullRequestPending):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Pull request generation is pending")
 		default:
-			httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to generate pull request")
+			httpx.WriteServerError(c, err, "Failed to generate pull request")
 		}
 		return
 	}
@@ -75,6 +76,7 @@ func (h *Handler) Generate(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id}/pull-request [get]
 func (h *Handler) Get(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -94,7 +96,7 @@ func (h *Handler) Get(c *gin.Context) {
 		case errors.Is(err, ErrPullRequestNotFound):
 			httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "Pull request not found")
 		default:
-			httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to get pull request")
+			httpx.WriteServerError(c, err, "Failed to get pull request")
 		}
 		return
 	}
@@ -116,6 +118,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /branches/{branch_id}/pull-request [patch]
 func (h *Handler) Edit(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -147,7 +150,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		case errors.Is(err, ErrPullRequestNotDone):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Pull request generation is not done")
 		default:
-			httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to edit pull request")
+			httpx.WriteServerError(c, err, "Failed to edit pull request")
 		}
 		return
 	}

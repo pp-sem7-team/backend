@@ -33,6 +33,7 @@ func NewHandler(service *Service) *Handler {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces [post]
 func (h *Handler) Create(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -53,7 +54,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to create workspace")
+		httpx.WriteServerError(c, err, "Failed to create workspace")
 		return
 	}
 
@@ -72,6 +73,7 @@ func (h *Handler) Create(c *gin.Context) {
 // @Failure 400 {object} httpx.ErrorResponse
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces [get]
 func (h *Handler) List(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -94,7 +96,7 @@ func (h *Handler) List(c *gin.Context) {
 
 	result, err := h.service.List(c.Request.Context(), userID, limit, offset)
 	if err != nil {
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to list workspaces")
+		httpx.WriteServerError(c, err, "Failed to list workspaces")
 		return
 	}
 
@@ -123,6 +125,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces/{workspace_id} [get]
 func (h *Handler) Get(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -144,7 +147,7 @@ func (h *Handler) Get(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to get workspace")
+		httpx.WriteServerError(c, err, "Failed to get workspace")
 		return
 	}
 
@@ -167,6 +170,7 @@ func (h *Handler) Get(c *gin.Context) {
 // @Failure 409 {object} httpx.ErrorResponse
 // @Failure 413 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces/{workspace_id} [patch]
 func (h *Handler) Rename(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -197,7 +201,7 @@ func (h *Handler) Rename(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to rename workspace")
+		httpx.WriteServerError(c, err, "Failed to rename workspace")
 		return
 	}
 
@@ -215,6 +219,7 @@ func (h *Handler) Rename(c *gin.Context) {
 // @Failure 401 {object} httpx.ErrorResponse
 // @Failure 404 {object} httpx.ErrorResponse
 // @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
 // @Router /workspaces/{workspace_id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	userID, ok := middleware.UserIDFromContext(c)
@@ -236,7 +241,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			return
 		}
 
-		httpx.WriteError(c, http.StatusInternalServerError, httpx.ErrorCodeInternalError, "Failed to delete workspace")
+		httpx.WriteServerError(c, err, "Failed to delete workspace")
 		return
 	}
 
