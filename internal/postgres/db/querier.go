@@ -49,11 +49,11 @@ type Querier interface {
 	ListBranches(ctx context.Context, arg ListBranchesParams) ([]Branch, error)
 	ListChangesByBranch(ctx context.Context, arg ListChangesByBranchParams) ([]ListChangesByBranchRow, error)
 	ListPullRequestChanges(ctx context.Context, branchID uuid.UUID) ([]ListPullRequestChangesRow, error)
-	ListUnpublishedOutboxMessages(ctx context.Context, batchSize int) ([]ListUnpublishedOutboxMessagesRow, error)
 	ListWorkspaces(ctx context.Context, arg ListWorkspacesParams) ([]ListWorkspacesRow, error)
 	LockAnalysisResult(ctx context.Context, arg LockAnalysisResultParams) (LockAnalysisResultRow, error)
 	LockBranch(ctx context.Context, arg LockBranchParams) (LockBranchRow, error)
 	LockCommit(ctx context.Context, arg LockCommitParams) (LockCommitRow, error)
+	LockNextOutboxMessage(ctx context.Context) (LockNextOutboxMessageRow, error)
 	MarkOutboxMessageAttemptFailed(ctx context.Context, arg MarkOutboxMessageAttemptFailedParams) error
 	MarkOutboxMessagePublished(ctx context.Context, id uuid.UUID) error
 	PullRequestExists(ctx context.Context, branchID uuid.UUID) (bool, error)

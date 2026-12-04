@@ -10,7 +10,7 @@ VALUES (
     sqlc.arg(payload)
 );
 
--- name: ListUnpublishedOutboxMessages :many
+-- name: LockNextOutboxMessage :one
 SELECT
     id,
     message_type,
@@ -21,11 +21,12 @@ WHERE published_at IS NULL
   AND failed_at IS NULL
   AND next_attempt_at <= now()
 ORDER BY next_attempt_at, created_at, id
-LIMIT sqlc.arg(batch_size);
+LIMIT 1
+FOR UPDATE SKIP LOCKED;
 
 -- name: MarkOutboxMessagePublished :exec
 UPDATE outbox
-SET published_at = now(),
+SET published_at = clock_timestamp(),
     attempt_count = attempt_count + 1,
     last_error = NULL
 WHERE id = sqlc.arg(id)
@@ -36,7 +37,7 @@ WHERE id = sqlc.arg(id)
 UPDATE outbox
 SET attempt_count = attempt_count + 1,
     last_error = sqlc.arg(error_message)::text,
-    next_attempt_at = sqlc.arg(next_attempt_at),
+    next_attempt_at = COALESCE(sqlc.narg(next_attempt_at)::timestamptz, next_attempt_at),
     failed_at = sqlc.narg(failed_at)
 WHERE id = sqlc.arg(id)
   AND published_at IS NULL
