@@ -58,7 +58,7 @@ func (q *Queries) DeleteExpiredOutboxMessages(ctx context.Context, cutoff time.T
 	return result.RowsAffected(), nil
 }
 
-const listUnpublishedOutboxMessages = `-- name: ListUnpublishedOutboxMessages :many
+const lockNextOutboxMessage = `-- name: LockNextOutboxMessage :one
 SELECT
     id,
     message_type,
@@ -69,46 +69,34 @@ WHERE published_at IS NULL
   AND failed_at IS NULL
   AND next_attempt_at <= now()
 ORDER BY next_attempt_at, created_at, id
-LIMIT $1
+LIMIT 1
+FOR UPDATE SKIP LOCKED
 `
 
-type ListUnpublishedOutboxMessagesRow struct {
+type LockNextOutboxMessageRow struct {
 	ID           uuid.UUID       `json:"id"`
 	MessageType  string          `json:"message_type"`
 	Payload      json.RawMessage `json:"payload"`
 	AttemptCount int             `json:"attempt_count"`
 }
 
-func (q *Queries) ListUnpublishedOutboxMessages(ctx context.Context, batchSize int) ([]ListUnpublishedOutboxMessagesRow, error) {
-	rows, err := q.db.Query(ctx, listUnpublishedOutboxMessages, batchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUnpublishedOutboxMessagesRow{}
-	for rows.Next() {
-		var i ListUnpublishedOutboxMessagesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.MessageType,
-			&i.Payload,
-			&i.AttemptCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) LockNextOutboxMessage(ctx context.Context) (LockNextOutboxMessageRow, error) {
+	row := q.db.QueryRow(ctx, lockNextOutboxMessage)
+	var i LockNextOutboxMessageRow
+	err := row.Scan(
+		&i.ID,
+		&i.MessageType,
+		&i.Payload,
+		&i.AttemptCount,
+	)
+	return i, err
 }
 
 const markOutboxMessageAttemptFailed = `-- name: MarkOutboxMessageAttemptFailed :exec
 UPDATE outbox
 SET attempt_count = attempt_count + 1,
     last_error = $1::text,
-    next_attempt_at = $2,
+    next_attempt_at = COALESCE($2::timestamptz, next_attempt_at),
     failed_at = $3
 WHERE id = $4
   AND published_at IS NULL
@@ -117,7 +105,7 @@ WHERE id = $4
 
 type MarkOutboxMessageAttemptFailedParams struct {
 	ErrorMessage  string     `json:"error_message"`
-	NextAttemptAt time.Time  `json:"next_attempt_at"`
+	NextAttemptAt *time.Time `json:"next_attempt_at"`
 	FailedAt      *time.Time `json:"failed_at"`
 	ID            uuid.UUID  `json:"id"`
 }
@@ -134,7 +122,7 @@ func (q *Queries) MarkOutboxMessageAttemptFailed(ctx context.Context, arg MarkOu
 
 const markOutboxMessagePublished = `-- name: MarkOutboxMessagePublished :exec
 UPDATE outbox
-SET published_at = now(),
+SET published_at = clock_timestamp(),
     attempt_count = attempt_count + 1,
     last_error = NULL
 WHERE id = $1

@@ -75,6 +75,7 @@ func Run() error {
 	commitConsumer := commit.NewCommitResultConsumer(commitService, log.With("module", "commit"))
 	pullRequestConsumer := pullrequest.NewPullRequestResultConsumer(pullRequestService, log.With("module", "pullrequest"))
 	outboxWorker := outbox.NewWorker(
+		database,
 		querier,
 		brokerClient,
 		cfg.Outbox.Retention,
