@@ -20,10 +20,11 @@ import (
 const analysisRequestMessageType = "analysis.request"
 
 var (
-	ErrBranchNotFound = errors.New("branch not found")
-	ErrBranchClosed   = errors.New("branch is closed")
-	ErrChangeNotFound = errors.New("change not found")
-	ErrEmptyRawDiff   = errors.New("raw diff is empty")
+	ErrBranchNotFound    = errors.New("branch not found")
+	ErrBranchClosed      = errors.New("branch is closed")
+	ErrChangeNotFound    = errors.New("change not found")
+	ErrEmptyRawDiff      = errors.New("raw diff is empty")
+	ErrAnalysisNotFailed = errors.New("analysis is not failed")
 )
 
 type Querier interface {
@@ -146,23 +147,7 @@ func (s *Service) Create(
 		return Change{}, err
 	}
 
-	payload, err := json.Marshal(analysisRequestPayload{
-		AnalysisID: analysisID,
-		RawDiff:    rawDiff,
-	})
-	if err != nil {
-		s.log.Error("failed to marshal analysis request",
-			"error", err,
-			"analysis_id", analysisID,
-		)
-		return Change{}, err
-	}
-
-	err = querier.CreateOutboxMessage(ctx, db.CreateOutboxMessageParams{
-		ID:          analysisMessageID,
-		MessageType: analysisRequestMessageType,
-		Payload:     payload,
-	})
+	err = EnqueueRequest(ctx, querier, analysisID, analysisMessageID, rawDiff)
 	if err != nil {
 		s.log.Error("failed to create analysis outbox message",
 			"error", err,
@@ -198,6 +183,107 @@ func (s *Service) Create(
 			UpdatedAt: commitRow.UpdatedAt,
 		},
 		CreatedAt: changeRow.CreatedAt,
+	}, nil
+}
+
+func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID) (Change, error) {
+	tx, err := s.database.Pool.Begin(ctx)
+	if err != nil {
+		s.log.Error("failed to begin retry analysis transaction",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	queries := s.querier.WithTx(tx)
+	analysis, err := queries.LockAnalysisResult(ctx, db.LockAnalysisResultParams{
+		ChangeID: changeID,
+		UserID:   userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Change{}, ErrChangeNotFound
+	}
+	if err != nil {
+		s.log.Error("failed to lock analysis result",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+	if analysis.Status != db.GenerationStatusFailed {
+		return Change{}, ErrAnalysisNotFailed
+	}
+
+	analysisMessageID := uuid.New()
+	commitMessageID := uuid.New()
+
+	analysisRow, err := queries.ResetAnalysisResult(ctx, db.ResetAnalysisResultParams{
+		AnalysisID: analysis.AnalysisID,
+		MessageID:  analysisMessageID,
+	})
+	if err != nil {
+		s.log.Error("failed to reset analysis result",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	commitRow, err := queries.ResetCommit(ctx, db.ResetCommitParams{
+		CommitID:  analysis.CommitID,
+		MessageID: commitMessageID,
+	})
+	if err != nil {
+		s.log.Error("failed to reset commit",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	if err := EnqueueRequest(ctx, queries, analysis.AnalysisID, analysisMessageID, analysis.RawDiff); err != nil {
+		s.log.Error("failed to enqueue analysis retry",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		s.log.Error("failed to commit retry analysis transaction",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	return Change{
+		ID:             changeID,
+		BranchID:       analysis.BranchID,
+		SequenceNumber: analysis.ChangeSequenceNumber,
+		Analysis: AnalysisResult{
+			ID:        analysisRow.ID,
+			Status:    generation.Status(analysisRow.Status),
+			CreatedAt: analysisRow.CreatedAt,
+			UpdatedAt: analysisRow.UpdatedAt,
+		},
+		Commit: &commit.Commit{
+			ID:        commitRow.ID,
+			Status:    generation.Status(commitRow.Status),
+			CreatedAt: commitRow.CreatedAt,
+			UpdatedAt: commitRow.UpdatedAt,
+		},
+		CreatedAt: analysis.ChangeCreatedAt,
 	}, nil
 }
 
@@ -408,4 +494,20 @@ func (s *Service) ApplyAnalysisResult(
 	}
 
 	return true, nil
+}
+
+func EnqueueRequest(ctx context.Context, queries *db.Queries, analysisID, messageID uuid.UUID, rawDiff string) error {
+	payload, err := json.Marshal(analysisRequestPayload{
+		AnalysisID: analysisID,
+		RawDiff:    rawDiff,
+	})
+	if err != nil {
+		return err
+	}
+
+	return queries.CreateOutboxMessage(ctx, db.CreateOutboxMessageParams{
+		ID:          messageID,
+		MessageType: analysisRequestMessageType,
+		Payload:     payload,
+	})
 }

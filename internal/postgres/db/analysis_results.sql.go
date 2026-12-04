@@ -97,7 +97,7 @@ WITH stale_analyses AS (
     SET status = 'failed',
         updated_at = now()
     WHERE status = 'pending'
-      AND created_at < $1::timestamptz
+      AND updated_at < $1::timestamptz
     RETURNING change_id
 ), failed_commits AS (
     UPDATE commits
@@ -114,4 +114,92 @@ func (q *Queries) FailStalePendingAnalyses(ctx context.Context, cutoff time.Time
 	var column_1 int
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const lockAnalysisResult = `-- name: LockAnalysisResult :one
+SELECT
+    c.branch_id,
+    c.sequence_number AS change_sequence_number,
+    c.created_at AS change_created_at,
+    ar.id AS analysis_id,
+    ar.status,
+    c.raw_diff,
+    cm.id AS commit_id
+FROM analysis_results ar
+JOIN changes c ON c.id = ar.change_id
+JOIN branches b ON b.id = c.branch_id
+JOIN workspaces w ON w.id = b.workspace_id
+JOIN commits cm ON cm.change_id = c.id
+WHERE c.id = $1
+  AND w.user_id = $2
+FOR UPDATE OF ar
+`
+
+type LockAnalysisResultParams struct {
+	ChangeID uuid.UUID `json:"change_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+type LockAnalysisResultRow struct {
+	BranchID             uuid.UUID        `json:"branch_id"`
+	ChangeSequenceNumber int              `json:"change_sequence_number"`
+	ChangeCreatedAt      time.Time        `json:"change_created_at"`
+	AnalysisID           uuid.UUID        `json:"analysis_id"`
+	Status               GenerationStatus `json:"status"`
+	RawDiff              string           `json:"raw_diff"`
+	CommitID             uuid.UUID        `json:"commit_id"`
+}
+
+func (q *Queries) LockAnalysisResult(ctx context.Context, arg LockAnalysisResultParams) (LockAnalysisResultRow, error) {
+	row := q.db.QueryRow(ctx, lockAnalysisResult, arg.ChangeID, arg.UserID)
+	var i LockAnalysisResultRow
+	err := row.Scan(
+		&i.BranchID,
+		&i.ChangeSequenceNumber,
+		&i.ChangeCreatedAt,
+		&i.AnalysisID,
+		&i.Status,
+		&i.RawDiff,
+		&i.CommitID,
+	)
+	return i, err
+}
+
+const resetAnalysisResult = `-- name: ResetAnalysisResult :one
+UPDATE analysis_results
+SET
+    status = 'pending',
+    structured_changes = NULL,
+    message_id = $1,
+    updated_at = now()
+WHERE id = $2
+RETURNING
+    id,
+    status,
+    created_at,
+    updated_at
+`
+
+type ResetAnalysisResultParams struct {
+	MessageID  uuid.UUID `json:"message_id"`
+	AnalysisID uuid.UUID `json:"analysis_id"`
+}
+
+type ResetAnalysisResultRow struct {
+	ID        uuid.UUID        `json:"id"`
+	Status    GenerationStatus `json:"status"`
+	CreatedAt time.Time        `json:"created_at"`
+	UpdatedAt time.Time        `json:"updated_at"`
+}
+
+func (q *Queries) ResetAnalysisResult(ctx context.Context, arg ResetAnalysisResultParams) (ResetAnalysisResultRow, error) {
+	row := q.db.QueryRow(ctx, resetAnalysisResult, arg.MessageID, arg.AnalysisID)
+	var i ResetAnalysisResultRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

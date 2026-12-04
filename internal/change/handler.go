@@ -180,3 +180,44 @@ func (h *Handler) Get(c *gin.Context) {
 
 	c.JSON(http.StatusOK, toChangeResponse(change))
 }
+
+// RetryAnalysis godoc
+// @Summary Retry change analysis
+// @Description Starts asynchronous analysis of a failed change using its saved diff.
+// @Tags changes
+// @Security BearerAuth
+// @Produce json
+// @Param change_id path string true "Change ID"
+// @Success 202 {object} ChangeResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 401 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
+// @Router /changes/{change_id}/analysis [post]
+func (h *Handler) RetryAnalysis(c *gin.Context) {
+	userID, ok := middleware.UserIDFromContext(c)
+	if !ok {
+		httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Unauthorized")
+		return
+	}
+
+	changeID, err := uuid.Parse(c.Param("change_id"))
+	if err != nil {
+		httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Invalid change ID")
+		return
+	}
+
+	change, err := h.service.RetryAnalysis(c.Request.Context(), userID, changeID)
+	switch {
+	case errors.Is(err, ErrChangeNotFound):
+		httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "Change not found")
+	case errors.Is(err, ErrAnalysisNotFailed):
+		httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Analysis is not failed")
+	case err != nil:
+		httpx.WriteServerError(c, err, "Failed to retry change analysis")
+	default:
+		c.JSON(http.StatusAccepted, toChangeResponse(change))
+	}
+}

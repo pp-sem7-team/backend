@@ -51,11 +51,13 @@ type Querier interface {
 	ListPullRequestChanges(ctx context.Context, branchID uuid.UUID) ([]ListPullRequestChangesRow, error)
 	ListUnpublishedOutboxMessages(ctx context.Context, batchSize int) ([]ListUnpublishedOutboxMessagesRow, error)
 	ListWorkspaces(ctx context.Context, arg ListWorkspacesParams) ([]ListWorkspacesRow, error)
+	LockAnalysisResult(ctx context.Context, arg LockAnalysisResultParams) (LockAnalysisResultRow, error)
 	LockBranch(ctx context.Context, arg LockBranchParams) (LockBranchRow, error)
 	LockCommit(ctx context.Context, arg LockCommitParams) (LockCommitRow, error)
 	MarkOutboxMessageAttemptFailed(ctx context.Context, arg MarkOutboxMessageAttemptFailedParams) error
 	MarkOutboxMessagePublished(ctx context.Context, id uuid.UUID) error
 	PullRequestExists(ctx context.Context, branchID uuid.UUID) (bool, error)
+	ResetAnalysisResult(ctx context.Context, arg ResetAnalysisResultParams) (ResetAnalysisResultRow, error)
 	ResetCommit(ctx context.Context, arg ResetCommitParams) (ResetCommitRow, error)
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) (int64, error)
 	UpdateBranch(ctx context.Context, arg UpdateBranchParams) (Branch, error)

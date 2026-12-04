@@ -60,39 +60,47 @@ func NewRouter(
 		authRoutes.POST("/logout", authHandler.Logout)
 	}
 
-	users := router.Group("/users")
-	users.Use(middleware.Auth(tokenManager))
+	protected := router.Group("", middleware.Auth(tokenManager))
+
+	users := protected.Group("/users")
 	{
 		users.GET("/me", userHandler.GetMe)
 		users.PATCH("/me/password", userHandler.ChangePassword)
 	}
 
-	workspaces := router.Group("/workspaces")
-	workspaces.Use(middleware.Auth(tokenManager))
+	workspaces := protected.Group("/workspaces")
 	{
 		workspaces.POST("", workspaceHandler.Create)
 		workspaces.GET("", workspaceHandler.List)
 		workspaces.GET("/:workspace_id", workspaceHandler.Get)
 		workspaces.PATCH("/:workspace_id", workspaceHandler.Rename)
 		workspaces.DELETE("/:workspace_id", workspaceHandler.Delete)
+
+		workspaces.POST("/:workspace_id/branches", branchHandler.Create)
+		workspaces.GET("/:workspace_id/branches", branchHandler.List)
 	}
 
-	branches := router.Group("")
-	branches.Use(middleware.Auth(tokenManager))
+	branches := protected.Group("/branches")
 	{
-		branches.POST("/workspaces/:workspace_id/branches", branchHandler.Create)
-		branches.GET("/workspaces/:workspace_id/branches", branchHandler.List)
-		branches.GET("/branches/:branch_id", branchHandler.Get)
-		branches.PATCH("/branches/:branch_id", branchHandler.Update)
-		branches.DELETE("/branches/:branch_id", branchHandler.Delete)
-		branches.POST("/branches/:branch_id/changes", changeHandler.Create)
-		branches.GET("/branches/:branch_id/changes", changeHandler.List)
-		branches.GET("/changes/:change_id", changeHandler.Get)
-		branches.POST("/changes/:change_id/commit", commitHandler.RegenerateCommit)
-		branches.PATCH("/changes/:change_id/commit", commitHandler.EditCommit)
-		branches.POST("/branches/:branch_id/pull-request", pullRequestHandler.Generate)
-		branches.GET("/branches/:branch_id/pull-request", pullRequestHandler.Get)
-		branches.PATCH("/branches/:branch_id/pull-request", pullRequestHandler.Edit)
+		branches.GET("/:branch_id", branchHandler.Get)
+		branches.PATCH("/:branch_id", branchHandler.Update)
+		branches.DELETE("/:branch_id", branchHandler.Delete)
+
+		branches.POST("/:branch_id/changes", changeHandler.Create)
+		branches.GET("/:branch_id/changes", changeHandler.List)
+
+		branches.POST("/:branch_id/pull-request", pullRequestHandler.Generate)
+		branches.GET("/:branch_id/pull-request", pullRequestHandler.Get)
+		branches.PATCH("/:branch_id/pull-request", pullRequestHandler.Edit)
+	}
+
+	changes := protected.Group("/changes")
+	{
+		changes.GET("/:change_id", changeHandler.Get)
+		changes.POST("/:change_id/analysis", changeHandler.RetryAnalysis)
+
+		changes.POST("/:change_id/commit", commitHandler.RegenerateCommit)
+		changes.PATCH("/:change_id/commit", commitHandler.EditCommit)
 	}
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
