@@ -97,7 +97,7 @@ WITH stale_analyses AS (
     SET status = 'failed',
         updated_at = now()
     WHERE status = 'pending'
-      AND created_at < $1::timestamptz
+      AND updated_at < $1::timestamptz
     RETURNING change_id
 ), failed_commits AS (
     UPDATE commits

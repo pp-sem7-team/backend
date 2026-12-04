@@ -67,7 +67,7 @@ WITH stale_analyses AS (
     SET status = 'failed',
         updated_at = now()
     WHERE status = 'pending'
-      AND created_at < sqlc.arg(cutoff)::timestamptz
+      AND updated_at < sqlc.arg(cutoff)::timestamptz
     RETURNING change_id
 ), failed_commits AS (
     UPDATE commits
