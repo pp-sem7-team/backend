@@ -187,6 +187,18 @@ func (s *Service) Create(
 }
 
 func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID) (Change, error) {
+	return s.retryFailedAnalysis(ctx, userID, changeID, nil)
+}
+
+func (s *Service) ReplaceDiffAndRetryAnalysis(ctx context.Context, userID, changeID uuid.UUID, rawDiff string) (Change, error) {
+	if strings.TrimSpace(rawDiff) == "" {
+		return Change{}, ErrEmptyRawDiff
+	}
+
+	return s.retryFailedAnalysis(ctx, userID, changeID, &rawDiff)
+}
+
+func (s *Service) retryFailedAnalysis(ctx context.Context, userID, changeID uuid.UUID, replacementDiff *string) (Change, error) {
 	tx, err := s.database.Pool.Begin(ctx)
 	if err != nil {
 		s.log.Error("failed to begin retry analysis transaction",
@@ -220,6 +232,22 @@ func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID)
 		return Change{}, ErrAnalysisNotFailed
 	}
 
+	rawDiff := analysis.RawDiff
+	if replacementDiff != nil {
+		rawDiff = *replacementDiff
+		if err := queries.UpdateChangeRawDiff(ctx, db.UpdateChangeRawDiffParams{
+			ChangeID: changeID,
+			RawDiff:  rawDiff,
+		}); err != nil {
+			s.log.Error("failed to replace change diff",
+				"error", err,
+				"user_id", userID,
+				"change_id", changeID,
+			)
+			return Change{}, err
+		}
+	}
+
 	analysisMessageID := uuid.New()
 	commitMessageID := uuid.New()
 
@@ -249,7 +277,7 @@ func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID)
 		return Change{}, err
 	}
 
-	if err := EnqueueRequest(ctx, queries, analysis.AnalysisID, analysisMessageID, analysis.RawDiff); err != nil {
+	if err := EnqueueRequest(ctx, queries, analysis.AnalysisID, analysisMessageID, rawDiff); err != nil {
 		s.log.Error("failed to enqueue analysis retry",
 			"error", err,
 			"user_id", userID,

@@ -61,6 +61,7 @@ type Querier interface {
 	ResetCommit(ctx context.Context, arg ResetCommitParams) (ResetCommitRow, error)
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) (int64, error)
 	UpdateBranch(ctx context.Context, arg UpdateBranchParams) (Branch, error)
+	UpdateChangeRawDiff(ctx context.Context, arg UpdateChangeRawDiffParams) error
 	UpdateCommitMessage(ctx context.Context, arg UpdateCommitMessageParams) (UpdateCommitMessageRow, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error)
 	UpdateWorkspace(ctx context.Context, arg UpdateWorkspaceParams) (UpdateWorkspaceRow, error)

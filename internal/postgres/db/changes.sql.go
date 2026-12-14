@@ -260,3 +260,19 @@ func (q *Queries) ListChangesByBranch(ctx context.Context, arg ListChangesByBran
 	}
 	return items, nil
 }
+
+const updateChangeRawDiff = `-- name: UpdateChangeRawDiff :exec
+UPDATE changes
+SET raw_diff = $1
+WHERE id = $2
+`
+
+type UpdateChangeRawDiffParams struct {
+	RawDiff  string    `json:"raw_diff"`
+	ChangeID uuid.UUID `json:"change_id"`
+}
+
+func (q *Queries) UpdateChangeRawDiff(ctx context.Context, arg UpdateChangeRawDiffParams) error {
+	_, err := q.db.Exec(ctx, updateChangeRawDiff, arg.RawDiff, arg.ChangeID)
+	return err
+}

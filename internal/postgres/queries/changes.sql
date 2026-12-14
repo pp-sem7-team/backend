@@ -85,3 +85,8 @@ JOIN branches b ON b.id = c.branch_id
 JOIN workspaces w ON w.id = b.workspace_id
 WHERE b.id = sqlc.arg(branch_id)
   AND w.user_id = sqlc.arg(user_id);
+
+-- name: UpdateChangeRawDiff :exec
+UPDATE changes
+SET raw_diff = sqlc.arg(raw_diff)
+WHERE id = sqlc.arg(change_id);

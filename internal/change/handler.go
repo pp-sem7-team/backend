@@ -12,7 +12,7 @@ import (
 	"github.com/pp-sem7-team/backend/internal/middleware"
 )
 
-const maxCreateChangeBodyBytes = 1 << 20
+const maxChangeBodyBytes = 1 << 20
 
 type Handler struct {
 	service         *Service
@@ -54,16 +54,12 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
-	var req CreateChangeRequest
-	if !httpx.BindJSONWithLimit(c, &req, maxCreateChangeBodyBytes) {
-		return
-	}
-	if len(req.RawDiff) > h.rawDiffMaxBytes {
-		httpx.WriteError(c, http.StatusRequestEntityTooLarge, httpx.ErrorCodePayloadTooLarge, "Raw diff exceeds the size limit")
+	rawDiff, ok := h.bindRawDiff(c)
+	if !ok {
 		return
 	}
 
-	change, err := h.service.Create(c.Request.Context(), userID, branchID, req.RawDiff)
+	change, err := h.service.Create(c.Request.Context(), userID, branchID, rawDiff)
 	if err != nil {
 		if errors.Is(err, ErrEmptyRawDiff) {
 			httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Raw diff is required")
@@ -181,6 +177,57 @@ func (h *Handler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, toChangeResponse(change))
 }
 
+// ReplaceDiffAndRetryAnalysis godoc
+// @Summary Replace change diff
+// @Description Replaces the diff of a failed change and starts asynchronous analysis.
+// @Tags changes
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param change_id path string true "Change ID"
+// @Param request body CreateChangeRequest true "Replacement diff"
+// @Success 202 {object} ChangeResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 401 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 413 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
+// @Router /changes/{change_id} [patch]
+func (h *Handler) ReplaceDiffAndRetryAnalysis(c *gin.Context) {
+	userID, ok := middleware.UserIDFromContext(c)
+	if !ok {
+		httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Unauthorized")
+		return
+	}
+
+	changeID, err := uuid.Parse(c.Param("change_id"))
+	if err != nil {
+		httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Invalid change ID")
+		return
+	}
+
+	rawDiff, ok := h.bindRawDiff(c)
+	if !ok {
+		return
+	}
+
+	change, err := h.service.ReplaceDiffAndRetryAnalysis(c.Request.Context(), userID, changeID, rawDiff)
+	switch {
+	case errors.Is(err, ErrEmptyRawDiff):
+		httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Raw diff is required")
+	case errors.Is(err, ErrChangeNotFound):
+		httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "Change not found")
+	case errors.Is(err, ErrAnalysisNotFailed):
+		httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Analysis is not failed")
+	case err != nil:
+		httpx.WriteServerError(c, err, "Failed to replace change diff")
+	default:
+		c.JSON(http.StatusAccepted, toChangeResponse(change))
+	}
+}
+
 // RetryAnalysis godoc
 // @Summary Retry change analysis
 // @Description Starts asynchronous analysis of a failed change using its saved diff.
@@ -220,4 +267,16 @@ func (h *Handler) RetryAnalysis(c *gin.Context) {
 	default:
 		c.JSON(http.StatusAccepted, toChangeResponse(change))
 	}
+}
+
+func (h *Handler) bindRawDiff(c *gin.Context) (string, bool) {
+	var req CreateChangeRequest
+	if !httpx.BindJSONWithLimit(c, &req, maxChangeBodyBytes) {
+		return "", false
+	}
+	if len(req.RawDiff) > h.rawDiffMaxBytes {
+		httpx.WriteError(c, http.StatusRequestEntityTooLarge, httpx.ErrorCodePayloadTooLarge, "Raw diff exceeds the size limit")
+		return "", false
+	}
+	return req.RawDiff, true
 }
