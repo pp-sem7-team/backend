@@ -2,12 +2,14 @@
 INSERT INTO pull_requests (
     id,
     branch_id,
-    message_id
+    message_id,
+    changes_skipped
 )
 VALUES (
     sqlc.arg(id),
     sqlc.arg(branch_id),
-    sqlc.arg(message_id)
+    sqlc.arg(message_id),
+    sqlc.arg(changes_skipped)
 )
 ON CONFLICT (branch_id) DO UPDATE
 SET title = NULL,
@@ -15,6 +17,7 @@ SET title = NULL,
     is_edited_by_user = false,
     status = 'pending',
     message_id = EXCLUDED.message_id,
+    changes_skipped = EXCLUDED.changes_skipped,
     updated_at = now()
 WHERE pull_requests.status <> 'pending'
 RETURNING
@@ -25,7 +28,8 @@ RETURNING
     is_edited_by_user,
     status,
     created_at,
-    updated_at;
+    updated_at,
+    changes_skipped;
 
 -- name: GetPullRequest :one
 SELECT
@@ -36,7 +40,8 @@ SELECT
     pr.is_edited_by_user,
     pr.status,
     pr.created_at,
-    pr.updated_at
+    pr.updated_at,
+    pr.changes_skipped
 FROM pull_requests pr
 JOIN branches b ON b.id = pr.branch_id
 JOIN workspaces w ON w.id = b.workspace_id
@@ -53,15 +58,14 @@ SELECT EXISTS (
 -- name: ListPullRequestChanges :many
 SELECT
     c.sequence_number,
-    (ar.id IS NOT NULL)::boolean AS analysis_done,
+    ar.status AS analysis_status,
     ar.structured_changes,
     (cm.id IS NOT NULL)::boolean AS commit_done,
     cm.type AS commit_type,
     cm.scope AS commit_scope,
     cm.message AS commit_message
 FROM changes c
-LEFT JOIN analysis_results ar ON ar.change_id = c.id
-    AND ar.status = 'done'
+JOIN analysis_results ar ON ar.change_id = c.id
 LEFT JOIN commits cm ON cm.change_id = c.id
     AND cm.status = 'done'
 WHERE c.branch_id = sqlc.arg(branch_id)
@@ -83,7 +87,8 @@ RETURNING
     is_edited_by_user,
     status,
     created_at,
-    updated_at;
+    updated_at,
+    changes_skipped;
 
 -- name: ApplyPullRequestResult :execrows
 UPDATE pull_requests

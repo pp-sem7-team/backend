@@ -97,6 +97,8 @@ func NewRouter(
 	changes := protected.Group("/changes")
 	{
 		changes.GET("/:change_id", changeHandler.Get)
+		changes.PATCH("/:change_id", changeHandler.ReplaceDiffAndRetryAnalysis)
+		changes.DELETE("/:change_id", changeHandler.Delete)
 		changes.POST("/:change_id/analysis", changeHandler.RetryAnalysis)
 
 		changes.POST("/:change_id/commit", commitHandler.RegenerateCommit)

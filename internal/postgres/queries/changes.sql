@@ -85,3 +85,23 @@ JOIN branches b ON b.id = c.branch_id
 JOIN workspaces w ON w.id = b.workspace_id
 WHERE b.id = sqlc.arg(branch_id)
   AND w.user_id = sqlc.arg(user_id);
+
+-- name: UpdateChangeRawDiff :exec
+UPDATE changes
+SET raw_diff = sqlc.arg(raw_diff)
+WHERE id = sqlc.arg(change_id);
+
+-- name: DeleteChange :execrows
+WITH locked_analysis AS (
+    SELECT ar.change_id
+    FROM analysis_results ar
+    JOIN changes c ON c.id = ar.change_id
+    JOIN branches b ON b.id = c.branch_id
+    JOIN workspaces w ON w.id = b.workspace_id
+    WHERE c.id = sqlc.arg(change_id)
+      AND w.user_id = sqlc.arg(user_id)
+    FOR UPDATE OF ar
+)
+DELETE FROM changes c
+USING locked_analysis
+WHERE c.id = locked_analysis.change_id;
