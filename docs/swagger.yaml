@@ -293,6 +293,19 @@ definitions:
       updated_at:
         example: "2026-01-01T12:00:00Z"
         type: string
+      warning:
+        allOf:
+        - $ref: '#/definitions/pullrequest.PullRequestWarning'
+        x-nullable: true
+    type: object
+  pullrequest.PullRequestWarning:
+    properties:
+      code:
+        example: changes_skipped
+        type: string
+      message:
+        example: Изменения с ошибкой анализа не учтены при генерации PR.
+        type: string
     type: object
   user.UpdatePasswordRequest:
     properties:

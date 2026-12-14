@@ -2384,6 +2384,27 @@ const docTemplate = `{
                 "updated_at": {
                     "type": "string",
                     "example": "2026-01-01T12:00:00Z"
+                },
+                "warning": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/pullrequest.PullRequestWarning"
+                        }
+                    ],
+                    "x-nullable": true
+                }
+            }
+        },
+        "pullrequest.PullRequestWarning": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "changes_skipped"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Изменения с ошибкой анализа не учтены при генерации PR."
                 }
             }
         },

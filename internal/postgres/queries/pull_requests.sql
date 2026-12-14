@@ -53,15 +53,14 @@ SELECT EXISTS (
 -- name: ListPullRequestChanges :many
 SELECT
     c.sequence_number,
-    (ar.id IS NOT NULL)::boolean AS analysis_done,
+    ar.status AS analysis_status,
     ar.structured_changes,
     (cm.id IS NOT NULL)::boolean AS commit_done,
     cm.type AS commit_type,
     cm.scope AS commit_scope,
     cm.message AS commit_message
 FROM changes c
-LEFT JOIN analysis_results ar ON ar.change_id = c.id
-    AND ar.status = 'done'
+JOIN analysis_results ar ON ar.change_id = c.id
 LEFT JOIN commits cm ON cm.change_id = c.id
     AND cm.status = 'done'
 WHERE c.branch_id = sqlc.arg(branch_id)

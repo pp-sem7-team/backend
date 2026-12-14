@@ -165,15 +165,14 @@ func (q *Queries) GetPullRequest(ctx context.Context, arg GetPullRequestParams) 
 const listPullRequestChanges = `-- name: ListPullRequestChanges :many
 SELECT
     c.sequence_number,
-    (ar.id IS NOT NULL)::boolean AS analysis_done,
+    ar.status AS analysis_status,
     ar.structured_changes,
     (cm.id IS NOT NULL)::boolean AS commit_done,
     cm.type AS commit_type,
     cm.scope AS commit_scope,
     cm.message AS commit_message
 FROM changes c
-LEFT JOIN analysis_results ar ON ar.change_id = c.id
-    AND ar.status = 'done'
+JOIN analysis_results ar ON ar.change_id = c.id
 LEFT JOIN commits cm ON cm.change_id = c.id
     AND cm.status = 'done'
 WHERE c.branch_id = $1
@@ -181,13 +180,13 @@ ORDER BY c.sequence_number
 `
 
 type ListPullRequestChangesRow struct {
-	SequenceNumber    int         `json:"sequence_number"`
-	AnalysisDone      bool        `json:"analysis_done"`
-	StructuredChanges []byte      `json:"structured_changes"`
-	CommitDone        bool        `json:"commit_done"`
-	CommitType        *CommitType `json:"commit_type"`
-	CommitScope       *string     `json:"commit_scope"`
-	CommitMessage     *string     `json:"commit_message"`
+	SequenceNumber    int              `json:"sequence_number"`
+	AnalysisStatus    GenerationStatus `json:"analysis_status"`
+	StructuredChanges []byte           `json:"structured_changes"`
+	CommitDone        bool             `json:"commit_done"`
+	CommitType        *CommitType      `json:"commit_type"`
+	CommitScope       *string          `json:"commit_scope"`
+	CommitMessage     *string          `json:"commit_message"`
 }
 
 func (q *Queries) ListPullRequestChanges(ctx context.Context, branchID uuid.UUID) ([]ListPullRequestChangesRow, error) {
@@ -201,7 +200,7 @@ func (q *Queries) ListPullRequestChanges(ctx context.Context, branchID uuid.UUID
 		var i ListPullRequestChangesRow
 		if err := rows.Scan(
 			&i.SequenceNumber,
-			&i.AnalysisDone,
+			&i.AnalysisStatus,
 			&i.StructuredChanges,
 			&i.CommitDone,
 			&i.CommitType,

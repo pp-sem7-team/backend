@@ -1,7 +1,6 @@
 package pullrequest
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,7 +19,8 @@ const pullRequestRequestMessageType = "pull_request.request"
 
 var (
 	ErrNoChanges             = errors.New("branch has no changes")
-	ErrBranchAnalysesNotDone = errors.New("not all branch changes were analyzed successfully")
+	ErrBranchAnalysesPending = errors.New("branch has unfinished analyses")
+	ErrNoSuccessfulAnalyses  = errors.New("branch has no successful analyses")
 	ErrBranchNotFound        = errors.New("branch not found")
 	ErrPullRequestNotFound   = errors.New("pull request not found")
 	ErrPullRequestPending    = errors.New("pull request generation is pending")
@@ -108,9 +108,15 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		BranchName:    branch.Name,
 		Changes:       make([]changeContext, 0, len(changes)),
 	}
+
+	changesSkipped := false
 	for _, row := range changes {
-		if !row.AnalysisDone || bytes.Equal(row.StructuredChanges, []byte("null")) {
-			return PullRequest{}, ErrBranchAnalysesNotDone
+		if row.AnalysisStatus == db.GenerationStatusPending {
+			return PullRequest{}, ErrBranchAnalysesPending
+		}
+		if row.AnalysisStatus == db.GenerationStatusFailed {
+			changesSkipped = true
+			continue
 		}
 
 		change := changeContext{
@@ -125,6 +131,10 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 			}
 		}
 		request.Changes = append(request.Changes, change)
+	}
+
+	if len(request.Changes) == 0 {
+		return PullRequest{}, ErrNoSuccessfulAnalyses
 	}
 
 	payload, err := json.Marshal(request)
@@ -160,7 +170,10 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		return PullRequest{}, err
 	}
 
-	return toPullRequest(db.GetPullRequestRow(result)), nil
+	pullRequest := toPullRequest(db.GetPullRequestRow(result))
+	pullRequest.ChangesSkipped = changesSkipped
+
+	return pullRequest, nil
 }
 
 func (s *Service) Get(ctx context.Context, userID, branchID uuid.UUID) (PullRequest, error) {
