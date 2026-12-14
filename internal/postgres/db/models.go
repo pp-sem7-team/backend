@@ -208,6 +208,7 @@ type PullRequest struct {
 	CreatedAt      time.Time        `json:"created_at"`
 	UpdatedAt      time.Time        `json:"updated_at"`
 	MessageID      uuid.UUID        `json:"message_id"`
+	ChangesSkipped bool             `json:"changes_skipped"`
 }
 
 type RefreshToken struct {

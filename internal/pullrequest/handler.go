@@ -53,8 +53,10 @@ func (h *Handler) Generate(c *gin.Context) {
 			httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "Branch not found")
 		case errors.Is(err, ErrNoChanges):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Branch has no changes")
-		case errors.Is(err, ErrBranchAnalysesNotDone):
-			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "All changes in the branch must be analyzed successfully")
+		case errors.Is(err, ErrBranchAnalysesPending):
+			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Branch has unfinished analyses")
+		case errors.Is(err, ErrNoSuccessfulAnalyses):
+			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Branch has no successful analyses")
 		case errors.Is(err, ErrPullRequestPending):
 			httpx.WriteError(c, http.StatusConflict, httpx.ErrorCodeConflict, "Pull request generation is pending")
 		default:

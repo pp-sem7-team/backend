@@ -293,6 +293,19 @@ definitions:
       updated_at:
         example: "2026-01-01T12:00:00Z"
         type: string
+      warning:
+        allOf:
+        - $ref: '#/definitions/pullrequest.PullRequestWarning'
+        x-nullable: true
+    type: object
+  pullrequest.PullRequestWarning:
+    properties:
+      code:
+        example: changes_skipped
+        type: string
+      message:
+        example: Изменения с ошибкой анализа не учтены при генерации PR.
+        type: string
     type: object
   user.UpdatePasswordRequest:
     properties:
@@ -914,6 +927,42 @@ paths:
       tags:
       - pull-requests
   /changes/{change_id}:
+    delete:
+      description: Deletes a change and its analysis and commit.
+      parameters:
+      - description: Change ID
+        in: path
+        name: change_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete change
+      tags:
+      - changes
     get:
       description: Returns a change with its analysis result.
       parameters:
@@ -952,6 +1001,62 @@ paths:
       security:
       - BearerAuth: []
       summary: Get change
+      tags:
+      - changes
+    patch:
+      consumes:
+      - application/json
+      description: Replaces the diff of a failed change and starts asynchronous analysis.
+      parameters:
+      - description: Change ID
+        in: path
+        name: change_id
+        required: true
+        type: string
+      - description: Replacement diff
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/change.CreateChangeRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/change.ChangeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replace change diff
       tags:
       - changes
   /changes/{change_id}/analysis:

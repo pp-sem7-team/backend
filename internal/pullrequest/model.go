@@ -17,4 +17,5 @@ type PullRequest struct {
 	Status         generation.Status
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	ChangesSkipped bool
 }

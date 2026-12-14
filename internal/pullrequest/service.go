@@ -1,7 +1,6 @@
 package pullrequest
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,7 +19,8 @@ const pullRequestRequestMessageType = "pull_request.request"
 
 var (
 	ErrNoChanges             = errors.New("branch has no changes")
-	ErrBranchAnalysesNotDone = errors.New("not all branch changes were analyzed successfully")
+	ErrBranchAnalysesPending = errors.New("branch has unfinished analyses")
+	ErrNoSuccessfulAnalyses  = errors.New("branch has no successful analyses")
 	ErrBranchNotFound        = errors.New("branch not found")
 	ErrPullRequestNotFound   = errors.New("pull request not found")
 	ErrPullRequestPending    = errors.New("pull request generation is pending")
@@ -72,24 +72,6 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		return PullRequest{}, err
 	}
 
-	messageID := uuid.New()
-	result, err := queries.UpsertPendingPullRequest(ctx, db.UpsertPendingPullRequestParams{
-		ID:        uuid.New(),
-		BranchID:  branch.ID,
-		MessageID: messageID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return PullRequest{}, ErrPullRequestPending
-	}
-	if err != nil {
-		s.log.Error("failed to upsert pending pull request",
-			"error", err,
-			"user_id", userID,
-			"branch_id", branchID,
-		)
-		return PullRequest{}, err
-	}
-
 	changes, err := queries.ListPullRequestChanges(ctx, branch.ID)
 	if err != nil {
 		s.log.Error("failed to list pull request changes",
@@ -104,13 +86,18 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 	}
 
 	request := pullRequestRequestPayload{
-		PullRequestID: result.ID,
-		BranchName:    branch.Name,
-		Changes:       make([]changeContext, 0, len(changes)),
+		BranchName: branch.Name,
+		Changes:    make([]changeContext, 0, len(changes)),
 	}
+
+	changesSkipped := false
 	for _, row := range changes {
-		if !row.AnalysisDone || bytes.Equal(row.StructuredChanges, []byte("null")) {
-			return PullRequest{}, ErrBranchAnalysesNotDone
+		if row.AnalysisStatus == db.GenerationStatusPending {
+			return PullRequest{}, ErrBranchAnalysesPending
+		}
+		if row.AnalysisStatus == db.GenerationStatusFailed {
+			changesSkipped = true
+			continue
 		}
 
 		change := changeContext{
@@ -126,6 +113,30 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		}
 		request.Changes = append(request.Changes, change)
 	}
+
+	if len(request.Changes) == 0 {
+		return PullRequest{}, ErrNoSuccessfulAnalyses
+	}
+
+	messageID := uuid.New()
+	result, err := queries.UpsertPendingPullRequest(ctx, db.UpsertPendingPullRequestParams{
+		ID:             uuid.New(),
+		BranchID:       branch.ID,
+		MessageID:      messageID,
+		ChangesSkipped: changesSkipped,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PullRequest{}, ErrPullRequestPending
+	}
+	if err != nil {
+		s.log.Error("failed to upsert pending pull request",
+			"error", err,
+			"user_id", userID,
+			"branch_id", branchID,
+		)
+		return PullRequest{}, err
+	}
+	request.PullRequestID = result.ID
 
 	payload, err := json.Marshal(request)
 	if err != nil {
@@ -292,5 +303,6 @@ func toPullRequest(row db.GetPullRequestRow) PullRequest {
 		Status:         generation.Status(row.Status),
 		CreatedAt:      row.CreatedAt,
 		UpdatedAt:      row.UpdatedAt,
+		ChangesSkipped: row.ChangesSkipped,
 	}
 }

@@ -61,7 +61,8 @@ RETURNING
     is_edited_by_user,
     status,
     created_at,
-    updated_at
+    updated_at,
+    changes_skipped
 `
 
 type EditPullRequestParams struct {
@@ -79,6 +80,7 @@ type EditPullRequestRow struct {
 	Status         GenerationStatus `json:"status"`
 	CreatedAt      time.Time        `json:"created_at"`
 	UpdatedAt      time.Time        `json:"updated_at"`
+	ChangesSkipped bool             `json:"changes_skipped"`
 }
 
 func (q *Queries) EditPullRequest(ctx context.Context, arg EditPullRequestParams) (EditPullRequestRow, error) {
@@ -93,6 +95,7 @@ func (q *Queries) EditPullRequest(ctx context.Context, arg EditPullRequestParams
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ChangesSkipped,
 	)
 	return i, err
 }
@@ -122,7 +125,8 @@ SELECT
     pr.is_edited_by_user,
     pr.status,
     pr.created_at,
-    pr.updated_at
+    pr.updated_at,
+    pr.changes_skipped
 FROM pull_requests pr
 JOIN branches b ON b.id = pr.branch_id
 JOIN workspaces w ON w.id = b.workspace_id
@@ -144,6 +148,7 @@ type GetPullRequestRow struct {
 	Status         GenerationStatus `json:"status"`
 	CreatedAt      time.Time        `json:"created_at"`
 	UpdatedAt      time.Time        `json:"updated_at"`
+	ChangesSkipped bool             `json:"changes_skipped"`
 }
 
 func (q *Queries) GetPullRequest(ctx context.Context, arg GetPullRequestParams) (GetPullRequestRow, error) {
@@ -158,6 +163,7 @@ func (q *Queries) GetPullRequest(ctx context.Context, arg GetPullRequestParams) 
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ChangesSkipped,
 	)
 	return i, err
 }
@@ -165,15 +171,14 @@ func (q *Queries) GetPullRequest(ctx context.Context, arg GetPullRequestParams) 
 const listPullRequestChanges = `-- name: ListPullRequestChanges :many
 SELECT
     c.sequence_number,
-    (ar.id IS NOT NULL)::boolean AS analysis_done,
+    ar.status AS analysis_status,
     ar.structured_changes,
     (cm.id IS NOT NULL)::boolean AS commit_done,
     cm.type AS commit_type,
     cm.scope AS commit_scope,
     cm.message AS commit_message
 FROM changes c
-LEFT JOIN analysis_results ar ON ar.change_id = c.id
-    AND ar.status = 'done'
+JOIN analysis_results ar ON ar.change_id = c.id
 LEFT JOIN commits cm ON cm.change_id = c.id
     AND cm.status = 'done'
 WHERE c.branch_id = $1
@@ -181,13 +186,13 @@ ORDER BY c.sequence_number
 `
 
 type ListPullRequestChangesRow struct {
-	SequenceNumber    int         `json:"sequence_number"`
-	AnalysisDone      bool        `json:"analysis_done"`
-	StructuredChanges []byte      `json:"structured_changes"`
-	CommitDone        bool        `json:"commit_done"`
-	CommitType        *CommitType `json:"commit_type"`
-	CommitScope       *string     `json:"commit_scope"`
-	CommitMessage     *string     `json:"commit_message"`
+	SequenceNumber    int              `json:"sequence_number"`
+	AnalysisStatus    GenerationStatus `json:"analysis_status"`
+	StructuredChanges []byte           `json:"structured_changes"`
+	CommitDone        bool             `json:"commit_done"`
+	CommitType        *CommitType      `json:"commit_type"`
+	CommitScope       *string          `json:"commit_scope"`
+	CommitMessage     *string          `json:"commit_message"`
 }
 
 func (q *Queries) ListPullRequestChanges(ctx context.Context, branchID uuid.UUID) ([]ListPullRequestChangesRow, error) {
@@ -201,7 +206,7 @@ func (q *Queries) ListPullRequestChanges(ctx context.Context, branchID uuid.UUID
 		var i ListPullRequestChangesRow
 		if err := rows.Scan(
 			&i.SequenceNumber,
-			&i.AnalysisDone,
+			&i.AnalysisStatus,
 			&i.StructuredChanges,
 			&i.CommitDone,
 			&i.CommitType,
@@ -237,12 +242,14 @@ const upsertPendingPullRequest = `-- name: UpsertPendingPullRequest :one
 INSERT INTO pull_requests (
     id,
     branch_id,
-    message_id
+    message_id,
+    changes_skipped
 )
 VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
 ON CONFLICT (branch_id) DO UPDATE
 SET title = NULL,
@@ -250,6 +257,7 @@ SET title = NULL,
     is_edited_by_user = false,
     status = 'pending',
     message_id = EXCLUDED.message_id,
+    changes_skipped = EXCLUDED.changes_skipped,
     updated_at = now()
 WHERE pull_requests.status <> 'pending'
 RETURNING
@@ -260,13 +268,15 @@ RETURNING
     is_edited_by_user,
     status,
     created_at,
-    updated_at
+    updated_at,
+    changes_skipped
 `
 
 type UpsertPendingPullRequestParams struct {
-	ID        uuid.UUID `json:"id"`
-	BranchID  uuid.UUID `json:"branch_id"`
-	MessageID uuid.UUID `json:"message_id"`
+	ID             uuid.UUID `json:"id"`
+	BranchID       uuid.UUID `json:"branch_id"`
+	MessageID      uuid.UUID `json:"message_id"`
+	ChangesSkipped bool      `json:"changes_skipped"`
 }
 
 type UpsertPendingPullRequestRow struct {
@@ -278,10 +288,16 @@ type UpsertPendingPullRequestRow struct {
 	Status         GenerationStatus `json:"status"`
 	CreatedAt      time.Time        `json:"created_at"`
 	UpdatedAt      time.Time        `json:"updated_at"`
+	ChangesSkipped bool             `json:"changes_skipped"`
 }
 
 func (q *Queries) UpsertPendingPullRequest(ctx context.Context, arg UpsertPendingPullRequestParams) (UpsertPendingPullRequestRow, error) {
-	row := q.db.QueryRow(ctx, upsertPendingPullRequest, arg.ID, arg.BranchID, arg.MessageID)
+	row := q.db.QueryRow(ctx, upsertPendingPullRequest,
+		arg.ID,
+		arg.BranchID,
+		arg.MessageID,
+		arg.ChangesSkipped,
+	)
 	var i UpsertPendingPullRequestRow
 	err := row.Scan(
 		&i.ID,
@@ -292,6 +308,7 @@ func (q *Queries) UpsertPendingPullRequest(ctx context.Context, arg UpsertPendin
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ChangesSkipped,
 	)
 	return i, err
 }
