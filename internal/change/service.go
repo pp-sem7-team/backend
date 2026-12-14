@@ -33,6 +33,7 @@ type Querier interface {
 	CreateAnalysisResult(ctx context.Context, arg db.CreateAnalysisResultParams) (db.CreateAnalysisResultRow, error)
 	CreateChange(ctx context.Context, arg db.CreateChangeParams) (db.CreateChangeRow, error)
 	CreateOutboxMessage(ctx context.Context, arg db.CreateOutboxMessageParams) error
+	DeleteChange(ctx context.Context, arg db.DeleteChangeParams) (int64, error)
 	FailStalePendingAnalyses(ctx context.Context, cutoff time.Time) (int, error)
 	GetChange(ctx context.Context, arg db.GetChangeParams) (db.GetChangeRow, error)
 	ListChangesByBranch(ctx context.Context, arg db.ListChangesByBranchParams) ([]db.ListChangesByBranchRow, error)
@@ -186,135 +187,6 @@ func (s *Service) Create(
 	}, nil
 }
 
-func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID) (Change, error) {
-	return s.retryFailedAnalysis(ctx, userID, changeID, nil)
-}
-
-func (s *Service) ReplaceDiffAndRetryAnalysis(ctx context.Context, userID, changeID uuid.UUID, rawDiff string) (Change, error) {
-	if strings.TrimSpace(rawDiff) == "" {
-		return Change{}, ErrEmptyRawDiff
-	}
-
-	return s.retryFailedAnalysis(ctx, userID, changeID, &rawDiff)
-}
-
-func (s *Service) retryFailedAnalysis(ctx context.Context, userID, changeID uuid.UUID, replacementDiff *string) (Change, error) {
-	tx, err := s.database.Pool.Begin(ctx)
-	if err != nil {
-		s.log.Error("failed to begin retry analysis transaction",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	queries := s.querier.WithTx(tx)
-	analysis, err := queries.LockAnalysisResult(ctx, db.LockAnalysisResultParams{
-		ChangeID: changeID,
-		UserID:   userID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Change{}, ErrChangeNotFound
-	}
-	if err != nil {
-		s.log.Error("failed to lock analysis result",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-	if analysis.Status != db.GenerationStatusFailed {
-		return Change{}, ErrAnalysisNotFailed
-	}
-
-	rawDiff := analysis.RawDiff
-	if replacementDiff != nil {
-		rawDiff = *replacementDiff
-		if err := queries.UpdateChangeRawDiff(ctx, db.UpdateChangeRawDiffParams{
-			ChangeID: changeID,
-			RawDiff:  rawDiff,
-		}); err != nil {
-			s.log.Error("failed to replace change diff",
-				"error", err,
-				"user_id", userID,
-				"change_id", changeID,
-			)
-			return Change{}, err
-		}
-	}
-
-	analysisMessageID := uuid.New()
-	commitMessageID := uuid.New()
-
-	analysisRow, err := queries.ResetAnalysisResult(ctx, db.ResetAnalysisResultParams{
-		AnalysisID: analysis.AnalysisID,
-		MessageID:  analysisMessageID,
-	})
-	if err != nil {
-		s.log.Error("failed to reset analysis result",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-
-	commitRow, err := queries.ResetCommit(ctx, db.ResetCommitParams{
-		CommitID:  analysis.CommitID,
-		MessageID: commitMessageID,
-	})
-	if err != nil {
-		s.log.Error("failed to reset commit",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-
-	if err := EnqueueRequest(ctx, queries, analysis.AnalysisID, analysisMessageID, rawDiff); err != nil {
-		s.log.Error("failed to enqueue analysis retry",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		s.log.Error("failed to commit retry analysis transaction",
-			"error", err,
-			"user_id", userID,
-			"change_id", changeID,
-		)
-		return Change{}, err
-	}
-
-	return Change{
-		ID:             changeID,
-		BranchID:       analysis.BranchID,
-		SequenceNumber: analysis.ChangeSequenceNumber,
-		Analysis: AnalysisResult{
-			ID:        analysisRow.ID,
-			Status:    generation.Status(analysisRow.Status),
-			CreatedAt: analysisRow.CreatedAt,
-			UpdatedAt: analysisRow.UpdatedAt,
-		},
-		Commit: &commit.Commit{
-			ID:        commitRow.ID,
-			Status:    generation.Status(commitRow.Status),
-			CreatedAt: commitRow.CreatedAt,
-			UpdatedAt: commitRow.UpdatedAt,
-		},
-		CreatedAt: analysis.ChangeCreatedAt,
-	}, nil
-}
-
 func (s *Service) Get(
 	ctx context.Context,
 	userID, changeID uuid.UUID,
@@ -445,6 +317,38 @@ func (s *Service) List(
 	}, nil
 }
 
+func (s *Service) ReplaceDiffAndRetryAnalysis(ctx context.Context, userID, changeID uuid.UUID, rawDiff string) (Change, error) {
+	if strings.TrimSpace(rawDiff) == "" {
+		return Change{}, ErrEmptyRawDiff
+	}
+
+	return s.retryFailedAnalysis(ctx, userID, changeID, &rawDiff)
+}
+
+func (s *Service) RetryAnalysis(ctx context.Context, userID, changeID uuid.UUID) (Change, error) {
+	return s.retryFailedAnalysis(ctx, userID, changeID, nil)
+}
+
+func (s *Service) Delete(ctx context.Context, userID, changeID uuid.UUID) error {
+	rowsAffected, err := s.querier.DeleteChange(ctx, db.DeleteChangeParams{
+		ChangeID: changeID,
+		UserID:   userID,
+	})
+	if err != nil {
+		s.log.Error("failed to delete change",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return err
+	}
+	if rowsAffected == 0 {
+		return ErrChangeNotFound
+	}
+
+	return nil
+}
+
 func (s *Service) ApplyAnalysisResult(
 	ctx context.Context,
 	analysisID, messageID uuid.UUID,
@@ -538,4 +442,121 @@ func EnqueueRequest(ctx context.Context, queries *db.Queries, analysisID, messag
 		MessageType: analysisRequestMessageType,
 		Payload:     payload,
 	})
+}
+
+func (s *Service) retryFailedAnalysis(ctx context.Context, userID, changeID uuid.UUID, replacementDiff *string) (Change, error) {
+	tx, err := s.database.Pool.Begin(ctx)
+	if err != nil {
+		s.log.Error("failed to begin retry analysis transaction",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	queries := s.querier.WithTx(tx)
+	analysis, err := queries.LockAnalysisResult(ctx, db.LockAnalysisResultParams{
+		ChangeID: changeID,
+		UserID:   userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Change{}, ErrChangeNotFound
+	}
+	if err != nil {
+		s.log.Error("failed to lock analysis result",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+	if analysis.Status != db.GenerationStatusFailed {
+		return Change{}, ErrAnalysisNotFailed
+	}
+
+	rawDiff := analysis.RawDiff
+	if replacementDiff != nil {
+		rawDiff = *replacementDiff
+		if err := queries.UpdateChangeRawDiff(ctx, db.UpdateChangeRawDiffParams{
+			ChangeID: changeID,
+			RawDiff:  rawDiff,
+		}); err != nil {
+			s.log.Error("failed to replace change diff",
+				"error", err,
+				"user_id", userID,
+				"change_id", changeID,
+			)
+			return Change{}, err
+		}
+	}
+
+	analysisMessageID := uuid.New()
+	commitMessageID := uuid.New()
+
+	analysisRow, err := queries.ResetAnalysisResult(ctx, db.ResetAnalysisResultParams{
+		AnalysisID: analysis.AnalysisID,
+		MessageID:  analysisMessageID,
+	})
+	if err != nil {
+		s.log.Error("failed to reset analysis result",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	commitRow, err := queries.ResetCommit(ctx, db.ResetCommitParams{
+		CommitID:  analysis.CommitID,
+		MessageID: commitMessageID,
+	})
+	if err != nil {
+		s.log.Error("failed to reset commit",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	if err := EnqueueRequest(ctx, queries, analysis.AnalysisID, analysisMessageID, rawDiff); err != nil {
+		s.log.Error("failed to enqueue analysis retry",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		s.log.Error("failed to commit retry analysis transaction",
+			"error", err,
+			"user_id", userID,
+			"change_id", changeID,
+		)
+		return Change{}, err
+	}
+
+	return Change{
+		ID:             changeID,
+		BranchID:       analysis.BranchID,
+		SequenceNumber: analysis.ChangeSequenceNumber,
+		Analysis: AnalysisResult{
+			ID:        analysisRow.ID,
+			Status:    generation.Status(analysisRow.Status),
+			CreatedAt: analysisRow.CreatedAt,
+			UpdatedAt: analysisRow.UpdatedAt,
+		},
+		Commit: &commit.Commit{
+			ID:        commitRow.ID,
+			Status:    generation.Status(commitRow.Status),
+			CreatedAt: commitRow.CreatedAt,
+			UpdatedAt: commitRow.UpdatedAt,
+		},
+		CreatedAt: analysis.ChangeCreatedAt,
+	}, nil
 }

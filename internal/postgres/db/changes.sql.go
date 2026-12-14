@@ -82,6 +82,35 @@ func (q *Queries) CreateChange(ctx context.Context, arg CreateChangeParams) (Cre
 	return i, err
 }
 
+const deleteChange = `-- name: DeleteChange :execrows
+WITH locked_analysis AS (
+    SELECT ar.change_id
+    FROM analysis_results ar
+    JOIN changes c ON c.id = ar.change_id
+    JOIN branches b ON b.id = c.branch_id
+    JOIN workspaces w ON w.id = b.workspace_id
+    WHERE c.id = $1
+      AND w.user_id = $2
+    FOR UPDATE OF ar
+)
+DELETE FROM changes c
+USING locked_analysis
+WHERE c.id = locked_analysis.change_id
+`
+
+type DeleteChangeParams struct {
+	ChangeID uuid.UUID `json:"change_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) DeleteChange(ctx context.Context, arg DeleteChangeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteChange, arg.ChangeID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getChange = `-- name: GetChange :one
 SELECT
     c.id,

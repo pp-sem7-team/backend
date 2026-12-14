@@ -269,6 +269,46 @@ func (h *Handler) RetryAnalysis(c *gin.Context) {
 	}
 }
 
+// Delete godoc
+// @Summary Delete change
+// @Description Deletes a change and its analysis and commit.
+// @Tags changes
+// @Security BearerAuth
+// @Param change_id path string true "Change ID"
+// @Success 204
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 401 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 503 {object} httpx.ErrorResponse
+// @Router /changes/{change_id} [delete]
+func (h *Handler) Delete(c *gin.Context) {
+	userID, ok := middleware.UserIDFromContext(c)
+	if !ok {
+		httpx.WriteError(c, http.StatusUnauthorized, httpx.ErrorCodeUnauthorized, "Unauthorized")
+		return
+	}
+
+	changeID, err := uuid.Parse(c.Param("change_id"))
+	if err != nil {
+		httpx.WriteError(c, http.StatusBadRequest, httpx.ErrorCodeInvalidRequest, "Invalid change ID")
+		return
+	}
+
+	err = h.service.Delete(c.Request.Context(), userID, changeID)
+	if err != nil {
+		if errors.Is(err, ErrChangeNotFound) {
+			httpx.WriteError(c, http.StatusNotFound, httpx.ErrorCodeNotFound, "Change not found")
+			return
+		}
+
+		httpx.WriteServerError(c, err, "Failed to delete change")
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
 func (h *Handler) bindRawDiff(c *gin.Context) (string, bool) {
 	var req CreateChangeRequest
 	if !httpx.BindJSONWithLimit(c, &req, maxChangeBodyBytes) {
