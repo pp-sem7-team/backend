@@ -72,24 +72,6 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		return PullRequest{}, err
 	}
 
-	messageID := uuid.New()
-	result, err := queries.UpsertPendingPullRequest(ctx, db.UpsertPendingPullRequestParams{
-		ID:        uuid.New(),
-		BranchID:  branch.ID,
-		MessageID: messageID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return PullRequest{}, ErrPullRequestPending
-	}
-	if err != nil {
-		s.log.Error("failed to upsert pending pull request",
-			"error", err,
-			"user_id", userID,
-			"branch_id", branchID,
-		)
-		return PullRequest{}, err
-	}
-
 	changes, err := queries.ListPullRequestChanges(ctx, branch.ID)
 	if err != nil {
 		s.log.Error("failed to list pull request changes",
@@ -104,9 +86,8 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 	}
 
 	request := pullRequestRequestPayload{
-		PullRequestID: result.ID,
-		BranchName:    branch.Name,
-		Changes:       make([]changeContext, 0, len(changes)),
+		BranchName: branch.Name,
+		Changes:    make([]changeContext, 0, len(changes)),
 	}
 
 	changesSkipped := false
@@ -136,6 +117,26 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 	if len(request.Changes) == 0 {
 		return PullRequest{}, ErrNoSuccessfulAnalyses
 	}
+
+	messageID := uuid.New()
+	result, err := queries.UpsertPendingPullRequest(ctx, db.UpsertPendingPullRequestParams{
+		ID:             uuid.New(),
+		BranchID:       branch.ID,
+		MessageID:      messageID,
+		ChangesSkipped: changesSkipped,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PullRequest{}, ErrPullRequestPending
+	}
+	if err != nil {
+		s.log.Error("failed to upsert pending pull request",
+			"error", err,
+			"user_id", userID,
+			"branch_id", branchID,
+		)
+		return PullRequest{}, err
+	}
+	request.PullRequestID = result.ID
 
 	payload, err := json.Marshal(request)
 	if err != nil {
@@ -170,10 +171,7 @@ func (s *Service) Generate(ctx context.Context, userID, branchID uuid.UUID) (Pul
 		return PullRequest{}, err
 	}
 
-	pullRequest := toPullRequest(db.GetPullRequestRow(result))
-	pullRequest.ChangesSkipped = changesSkipped
-
-	return pullRequest, nil
+	return toPullRequest(db.GetPullRequestRow(result)), nil
 }
 
 func (s *Service) Get(ctx context.Context, userID, branchID uuid.UUID) (PullRequest, error) {
@@ -305,5 +303,6 @@ func toPullRequest(row db.GetPullRequestRow) PullRequest {
 		Status:         generation.Status(row.Status),
 		CreatedAt:      row.CreatedAt,
 		UpdatedAt:      row.UpdatedAt,
+		ChangesSkipped: row.ChangesSkipped,
 	}
 }
